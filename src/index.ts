@@ -40,7 +40,7 @@ async function sendFeedback(channel: TextChannel, text: string): Promise<void> {
   }
 }
 
-client.once('ready', async () => {
+client.once('clientReady', async () => {
   log('bot', `Bot is online as ${client.user?.tag}`);
 
   try {
