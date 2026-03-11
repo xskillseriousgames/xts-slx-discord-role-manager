@@ -8,6 +8,7 @@ import { messages } from './messages';
 import { validateEmail } from './validator';
 import { initSheetsClient, lookupEmail } from './sheets';
 import { assignRoles } from './roles';
+import { log, logError, censorEmail } from './logger';
 
 const client = new Client({
   intents: [
@@ -35,18 +36,18 @@ async function sendFeedback(channel: TextChannel, text: string): Promise<void> {
     const feedback = await channel.send(text);
     scheduleFeedbackDelete(feedback);
   } catch (error) {
-    console.error('[bot] Failed to send feedback:', error);
+    logError('bot', 'Failed to send feedback', error);
   }
 }
 
 client.once('ready', async () => {
-  console.log(`[bot] Bot is online as ${client.user?.tag}`);
+  log('bot', `Bot is online as ${client.user?.tag}`);
 
   try {
     await initSheetsClient();
-    console.log('[bot] Google Sheets client initialized');
+    log('bot', 'Google Sheets client initialized');
   } catch (error) {
-    console.error('[bot] Failed to initialize Google Sheets client — exiting:', error);
+    logError('bot', 'Failed to initialize Google Sheets client — exiting', error);
     process.exit(1);
   }
 });
@@ -64,7 +65,10 @@ client.on('messageCreate', async (message: Message) => {
   const member = message.member;
   if (!member) return;
 
+  log('message', `Received from ${message.author.tag}`);
+
   if (member.roles.cache.size > 1) {
+    log('message', `Rejected (already has roles): ${message.author.tag}`);
     try {
       await message.delete();
     } catch {
@@ -76,6 +80,7 @@ client.on('messageCreate', async (message: Message) => {
   // 4. Email validation
   const email = validateEmail(message.content);
   if (!email) {
+    log('message', `Rejected (invalid email): ${message.author.tag}`);
     await sendFeedback(channel, messages.invalidEmail);
     return;
   }
@@ -92,12 +97,13 @@ client.on('messageCreate', async (message: Message) => {
   try {
     roleNames = lookupEmail(email);
   } catch (error) {
-    console.error('[bot] Sheets lookup error:', error);
+    logError('message', `Sheets lookup error for ${censorEmail(email)}`, error);
     await sendFeedback(channel, messages.sheetsApiError);
     return;
   }
 
   if (!roleNames) {
+    log('message', `Email not found: ${censorEmail(email)} from ${message.author.tag}`);
     await sendFeedback(channel, messages.emailNotFound);
     return;
   }
@@ -107,6 +113,7 @@ client.on('messageCreate', async (message: Message) => {
 
   // 8. Send feedback based on result
   if (result.assigned.length > 0) {
+    log('message', `Accepted: ${censorEmail(email)} from ${message.author.tag} → roles: ${result.assigned.join(', ')}`);
     await sendFeedback(channel, messages.roleAssigned(result.assigned));
   } else if (result.alreadyHad.length > 0 && result.notFound.length === 0 && result.failed.length === 0) {
     await sendFeedback(channel, messages.alreadyVerified);
@@ -123,7 +130,7 @@ client.on('messageCreate', async (message: Message) => {
 
 // Global error handler
 process.on('unhandledRejection', (error) => {
-  console.error('[bot] Unhandled promise rejection:', error);
+  logError('bot', 'Unhandled promise rejection', error);
 });
 
 client.login(config.discordToken);
