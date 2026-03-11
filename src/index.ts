@@ -43,6 +43,19 @@ async function sendFeedback(channel: TextChannel, text: string): Promise<void> {
 client.once('clientReady', async () => {
   log('bot', `Bot is online as ${client.user?.tag}`);
 
+  // Validate configured channel
+  try {
+    const channel = await client.channels.fetch(config.channelId);
+    if (!channel || !channel.isTextBased()) {
+      logError('bot', `Channel ${config.channelId} not found or is not a text channel — exiting`);
+      process.exit(1);
+    }
+    log('bot', `Channel verified: #${'name' in channel ? channel.name : config.channelId}`);
+  } catch (error) {
+    logError('bot', `Failed to fetch channel ${config.channelId} — exiting`, error);
+    process.exit(1);
+  }
+
   try {
     await initSheetsClient();
     log('bot', 'Google Sheets client initialized');
