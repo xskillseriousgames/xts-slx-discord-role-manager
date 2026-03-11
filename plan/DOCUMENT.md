@@ -226,7 +226,7 @@ The Google Sheets spreadsheet should follow this structure (column layout):
 |----|------------|----------|
 | FR-06 | The bot shall validate the message content against a standard email format regex. | Must Have |
 | FR-07 | The bot shall trim whitespace and convert the email to lowercase before validation. | Must Have |
-| FR-08 | If the message is not a valid email, the bot shall reply with a clear error message (e.g., "Please enter a valid email address."). | Must Have |
+| FR-08 | If the message is not a valid email, the bot shall **delete the message** (best-effort, for privacy) and reply with a clear error message (e.g., "Please enter a valid email address."). | Must Have |
 | FR-09 | The email regex should support common formats: local@domain.tld, local+tag@domain.tld. | Should Have |
 
 ### 5.3 Spreadsheet Lookup
@@ -254,8 +254,9 @@ The Google Sheets spreadsheet should follow this structure (column layout):
 | ID | Requirement | Priority |
 |----|------------|----------|
 | FR-20 | The bot shall provide clear feedback for every scenario: invalid email, email not found, role assigned, already verified, and errors. | Must Have |
-| FR-21 | The bot should delete the user's original email message after processing (for privacy). | Should Have |
+| FR-21 | The bot shall delete the user's original message after processing — both valid and invalid emails — for privacy. Deletion is best-effort (errors are swallowed). | Must Have |
 | FR-22 | Feedback messages should auto-delete after a configurable timeout (e.g., 30 seconds). | Could Have |
+| FR-23 | All bot feedback messages shall mention the user with a Discord @mention (`<@userId>`) so the response is clearly directed at them. | Must Have |
 
 ---
 

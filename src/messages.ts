@@ -3,35 +3,37 @@
  * Edit this file to change any text the bot sends — no other files need modification.
  */
 
+import { GuildMember } from 'discord.js';
+
 export interface Messages {
-  invalidEmail: string;
-  emailNotFound: string;
-  roleAssigned: (roles: string[]) => string;
-  alreadyVerified: string;
-  roleNotFound: (roleName: string) => string;
-  errorGeneric: string;
-  sheetsApiError: string;
+  invalidEmail: (member: GuildMember) => string;
+  emailNotFound: (member: GuildMember) => string;
+  roleAssigned: (member: GuildMember, roles: string[]) => string;
+  alreadyVerified: (member: GuildMember) => string;
+  roleNotFound: (member: GuildMember, roleName: string) => string;
+  errorGeneric: (member: GuildMember) => string;
+  sheetsApiError: (member: GuildMember) => string;
 }
 
 export const messages: Messages = {
-  invalidEmail:
-    'Please enter a valid email address.',
+  invalidEmail: (member) =>
+    `<@${member.id}>, please enter a valid email address.`,
 
-  emailNotFound:
-    'This email is not on the approved list. Please contact an administrator if you believe this is an error.',
+  emailNotFound: (member) =>
+    `<@${member.id}>, this email is not on the approved list. Please contact an administrator if you believe this is an error.`,
 
-  roleAssigned: (roles: string[]) =>
-    `You have been verified! Roles assigned: **${roles.join(', ')}**.`,
+  roleAssigned: (member, roles) =>
+    `<@${member.id}>, you have been verified! Roles assigned: **${roles.join(', ')}**.`,
 
-  alreadyVerified:
-    'You are already verified.',
+  alreadyVerified: (member) =>
+    `<@${member.id}>, you are already verified.`,
 
-  roleNotFound: (roleName: string) =>
-    `Configuration error: the role "**${roleName}**" does not exist on this server. Please contact an administrator.`,
+  roleNotFound: (member, roleName) =>
+    `<@${member.id}>, configuration error: the role "**${roleName}**" does not exist on this server. Please contact an administrator.`,
 
-  errorGeneric:
-    'An unexpected error occurred. Please try again later.',
+  errorGeneric: (member) =>
+    `<@${member.id}>, an unexpected error occurred. Please try again later.`,
 
-  sheetsApiError:
-    'Unable to verify your email at the moment. Please try again later.',
+  sheetsApiError: (member) =>
+    `<@${member.id}>, unable to verify your email at the moment. Please try again later.`,
 };

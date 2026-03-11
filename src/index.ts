@@ -81,7 +81,12 @@ client.on('messageCreate', async (message: Message) => {
   const email = validateEmail(message.content);
   if (!email) {
     log('message', `Rejected (invalid email): ${message.author.tag}`);
-    await sendFeedback(channel, messages.invalidEmail);
+    try {
+      await message.delete();
+    } catch {
+      // Best-effort deletion
+    }
+    await sendFeedback(channel, messages.invalidEmail(member));
     return;
   }
 
@@ -98,13 +103,13 @@ client.on('messageCreate', async (message: Message) => {
     roleNames = lookupEmail(email);
   } catch (error) {
     logError('message', `Sheets lookup error for ${censorEmail(email)}`, error);
-    await sendFeedback(channel, messages.sheetsApiError);
+    await sendFeedback(channel, messages.sheetsApiError(member));
     return;
   }
 
   if (!roleNames) {
     log('message', `Email not found: ${censorEmail(email)} from ${message.author.tag}`);
-    await sendFeedback(channel, messages.emailNotFound);
+    await sendFeedback(channel, messages.emailNotFound(member));
     return;
   }
 
@@ -114,17 +119,17 @@ client.on('messageCreate', async (message: Message) => {
   // 8. Send feedback based on result
   if (result.assigned.length > 0) {
     log('message', `Accepted: ${censorEmail(email)} from ${message.author.tag} → roles: ${result.assigned.join(', ')}`);
-    await sendFeedback(channel, messages.roleAssigned(result.assigned));
+    await sendFeedback(channel, messages.roleAssigned(member, result.assigned));
   } else if (result.alreadyHad.length > 0 && result.notFound.length === 0 && result.failed.length === 0) {
-    await sendFeedback(channel, messages.alreadyVerified);
+    await sendFeedback(channel, messages.alreadyVerified(member));
   }
 
   for (const roleName of result.notFound) {
-    await sendFeedback(channel, messages.roleNotFound(roleName));
+    await sendFeedback(channel, messages.roleNotFound(member, roleName));
   }
 
   if (result.failed.length > 0) {
-    await sendFeedback(channel, messages.errorGeneric);
+    await sendFeedback(channel, messages.errorGeneric(member));
   }
 });
 
