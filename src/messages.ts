@@ -17,23 +17,23 @@ export interface Messages {
 
 export const messages: Messages = {
   invalidEmail: (member) =>
-    `<@${member.id}>, please enter a valid email address.`,
+    `<@${member.id}>, por favor digite um endereço de e-mail válido.`,
 
   emailNotFound: (member) =>
-    `<@${member.id}>, this email is not on the approved list. Please contact an administrator if you believe this is an error.`,
+    `<@${member.id}>, não identificamos este e-mail. Por favor digite o e-mail a qual você realizou a sua inscrição ou o e-mail passado para a organização. Por favor avise a organização se você acredita que seja um erro.`,
 
   roleAssigned: (member, roles) =>
-    `<@${member.id}>, you have been verified! Roles assigned: **${roles.join(', ')}**.`,
+    `<@${member.id}>, seja bem-vindo! Seus cargos são: **${roles.join(', ')}**.`,
 
   alreadyVerified: (member) =>
-    `<@${member.id}>, you are already verified.`,
+    `<@${member.id}>, você já está verificado.`,
 
   roleNotFound: (member, roleName) =>
-    `<@${member.id}>, configuration error: the role "**${roleName}**" does not exist on this server. Please contact an administrator.`,
+    `<@${member.id}>, houve um problema: o cargo "**${roleName}**" não existe no servidor. Se persistir o problema, avise os organizadores.`,
 
   errorGeneric: (member) =>
-    `<@${member.id}>, an unexpected error occurred. Please try again later.`,
+    `<@${member.id}>, um erro inesperado aconteceu. Tente mais tarde. Se persistir o problema, avise os organizadores.`,
 
   sheetsApiError: (member) =>
-    `<@${member.id}>, unable to verify your email at the moment. Please try again later.`,
+    `<@${member.id}>, não foi possível verificar seu e-mail. Tente mais tarde. Se persistir o problema, avise os organizadores.`,
 };
