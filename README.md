@@ -33,6 +33,8 @@ A Discord bot built in TypeScript that monitors a channel for email messages, va
 5. Generate a **JSON key** (click the Service Account → Keys → Add Key → JSON). Save the downloaded file as `credentials.json` in the project root.
 6. **Share your spreadsheet** with the Service Account email (found in the JSON key under `client_email`). Set permission to **Viewer**.
 
+> Follow the link to further informations: https://dev.to/drsimplegraffiti/google-sheets-as-a-database-with-nodejs-and-google-apis-59i5
+
 ## Spreadsheet Format
 
 The spreadsheet must have the following columns (with a header row):
