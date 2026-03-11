@@ -1,0 +1,129 @@
+/**
+ * Entry point — Discord client setup and message processing pipeline.
+ */
+
+import { Client, GatewayIntentBits, Message, TextChannel } from 'discord.js';
+import { config } from './config';
+import { messages } from './messages';
+import { validateEmail } from './validator';
+import { initSheetsClient, lookupEmail } from './sheets';
+import { assignRoles } from './roles';
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildMembers,
+  ],
+});
+
+/** Deletes a message after the configured timeout, swallowing errors. */
+function scheduleFeedbackDelete(msg: Message): void {
+  setTimeout(async () => {
+    try {
+      await msg.delete();
+    } catch {
+      // Best-effort deletion — ignore errors (message may already be deleted)
+    }
+  }, config.feedbackDeleteSeconds * 1000);
+}
+
+/** Sends a feedback message in the channel and schedules its auto-deletion. */
+async function sendFeedback(channel: TextChannel, text: string): Promise<void> {
+  try {
+    const feedback = await channel.send(text);
+    scheduleFeedbackDelete(feedback);
+  } catch (error) {
+    console.error('[bot] Failed to send feedback:', error);
+  }
+}
+
+client.once('ready', async () => {
+  console.log(`[bot] Bot is online as ${client.user?.tag}`);
+
+  try {
+    await initSheetsClient();
+    console.log('[bot] Google Sheets client initialized');
+  } catch (error) {
+    console.error('[bot] Failed to initialize Google Sheets client — exiting:', error);
+    process.exit(1);
+  }
+});
+
+client.on('messageCreate', async (message: Message) => {
+  // 1. Channel guard
+  if (message.channel.id !== config.channelId) return;
+
+  // 2. Bot guard
+  if (message.author.bot) return;
+
+  const channel = message.channel as TextChannel;
+
+  // 3. Role guard — if member has roles beyond @everyone, silently delete
+  const member = message.member;
+  if (!member) return;
+
+  if (member.roles.cache.size > 1) {
+    try {
+      await message.delete();
+    } catch {
+      // Best-effort deletion
+    }
+    return;
+  }
+
+  // 4. Email validation
+  const email = validateEmail(message.content);
+  if (!email) {
+    await sendFeedback(channel, messages.invalidEmail);
+    return;
+  }
+
+  // 5. Delete user's email message (privacy first, before lookup)
+  try {
+    await message.delete();
+  } catch {
+    // Best-effort deletion
+  }
+
+  // 6. Spreadsheet lookup
+  let roleNames: string[] | null;
+  try {
+    roleNames = lookupEmail(email);
+  } catch (error) {
+    console.error('[bot] Sheets lookup error:', error);
+    await sendFeedback(channel, messages.sheetsApiError);
+    return;
+  }
+
+  if (!roleNames) {
+    await sendFeedback(channel, messages.emailNotFound);
+    return;
+  }
+
+  // 7. Role assignment
+  const result = await assignRoles(member, roleNames);
+
+  // 8. Send feedback based on result
+  if (result.assigned.length > 0) {
+    await sendFeedback(channel, messages.roleAssigned(result.assigned));
+  } else if (result.alreadyHad.length > 0 && result.notFound.length === 0 && result.failed.length === 0) {
+    await sendFeedback(channel, messages.alreadyVerified);
+  }
+
+  for (const roleName of result.notFound) {
+    await sendFeedback(channel, messages.roleNotFound(roleName));
+  }
+
+  if (result.failed.length > 0) {
+    await sendFeedback(channel, messages.errorGeneric);
+  }
+});
+
+// Global error handler
+process.on('unhandledRejection', (error) => {
+  console.error('[bot] Unhandled promise rejection:', error);
+});
+
+client.login(config.discordToken);
