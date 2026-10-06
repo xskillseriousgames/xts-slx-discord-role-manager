@@ -74,21 +74,11 @@ client.on('messageCreate', async (message: Message) => {
 
   const channel = message.channel as TextChannel;
 
-  // 3. Role guard — if member has roles beyond @everyone, silently delete
+  // 3. Member guard — need a GuildMember to read/assign roles
   const member = message.member;
   if (!member) return;
 
   log('message', `Received from ${message.author.tag}`);
-
-  if (member.roles.cache.size > 1) {
-    log('message', `Rejected (already has roles): ${message.author.tag}`);
-    try {
-      await message.delete();
-    } catch {
-      // Best-effort deletion
-    }
-    return;
-  }
 
   // 4. Email validation
   const email = validateEmail(message.content);
@@ -134,6 +124,7 @@ client.on('messageCreate', async (message: Message) => {
     log('message', `Accepted: ${censorEmail(email)} from ${message.author.tag} → roles: ${result.assigned.join(', ')}`);
     await sendFeedback(channel, messages.roleAssigned(member, result.assigned));
   } else if (result.alreadyHad.length > 0 && result.notFound.length === 0 && result.failed.length === 0) {
+    log('message', `Already verified: ${censorEmail(email)} from ${message.author.tag} → roles: ${result.alreadyHad.join(', ')}`);
     await sendFeedback(channel, messages.alreadyVerified(member));
   }
 

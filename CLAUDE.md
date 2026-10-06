@@ -15,9 +15,9 @@ No test framework is configured. Verify changes by running `npm run build`.
 Discord email verification bot: monitors a channel for emails, validates against a Google Sheets approved list, assigns Discord roles.
 
 **Message pipeline** (`src/index.ts` `messageCreate` handler) uses strict early-return ordering:
-1. Channel guard → 2. Bot guard → 3. Role guard (delete if has roles) → 4. Email validation → 5. Delete email (privacy) → 6. Sheets lookup → 7. Role assignment → 8. Feedback → 9. Auto-delete feedback
+1. Channel guard → 2. Bot guard → 3. Member guard → 4. Email validation → 5. Delete email (privacy) → 6. Sheets lookup → 7. Role assignment → 8. Feedback → 9. Auto-delete feedback
 
-This order is a requirement — role check must precede email validation, and email deletion must precede lookup.
+Email deletion must precede the lookup (privacy). There is intentionally **no** pre-lookup role check: the "already verified" decision is derived from `RoleAssignmentResult` *after* assignment, so a member who already holds some roles (e.g. from a previous season) still receives the ones they are missing. `alreadyVerified` is sent only when every role from the spreadsheet row was already held.
 
 **Key design decisions:**
 - `src/messages.ts` — **all** user-facing strings live here behind a typed `Messages` interface. No hardcoded text elsewhere. Edit messages without touching business logic.
