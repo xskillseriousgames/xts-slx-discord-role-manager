@@ -1,0 +1,13 @@
+# Deny everything, then re-include only what the build needs.
+#
+# An allowlist is the security control here, not a style choice: credentials.json holds a
+# live Google service-account private key, and .env holds the Discord token. Neither may
+# enter the context tar sent to the daemon. A deny-list would silently miss the next
+# secret file someone drops in the repo root.
+#
+# Docker always sends the Dockerfile and this file regardless of these patterns.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!src

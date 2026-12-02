@@ -8,6 +8,7 @@ import { messages } from './messages';
 import { validateEmail } from './validator';
 import { initSheetsClient, lookupEmail } from './sheets';
 import { assignRoles } from './roles';
+import { startHeartbeat, stopHeartbeat } from './health';
 import { log, logError, censorEmail } from './logger';
 
 const client = new Client({
@@ -19,14 +20,32 @@ const client = new Client({
   ],
 });
 
-/** Deletes a message after the configured timeout, swallowing errors. */
+/**
+ * Discord error codes that are expected during a best-effort delete and not worth
+ * logging: 10008 Unknown Message (already deleted), 10003 Unknown Channel.
+ */
+const EXPECTED_DELETE_CODES: ReadonlySet<number> = new Set([10008, 10003]);
+
+/**
+ * Deletes a message, best-effort: the error never propagates, so the pipeline keeps
+ * going. It IS logged, with the Discord error code, because a silently swallowed delete
+ * looks exactly like a bot that was never running — which makes "the message wasn't
+ * deleted" impossible to diagnose from the logs.
+ */
+async function deleteMessageBestEffort(msg: Message, what: string): Promise<void> {
+  try {
+    await msg.delete();
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'number' && EXPECTED_DELETE_CODES.has(code)) return;
+    logError('message', `Could not delete ${what} (Discord code ${String(code)})`, error);
+  }
+}
+
+/** Deletes a message after the configured timeout, best-effort. */
 function scheduleFeedbackDelete(msg: Message): void {
-  setTimeout(async () => {
-    try {
-      await msg.delete();
-    } catch {
-      // Best-effort deletion — ignore errors (message may already be deleted)
-    }
+  setTimeout(() => {
+    void deleteMessageBestEffort(msg, 'feedback message');
   }, config.feedbackDeleteSeconds * 1000);
 }
 
@@ -63,6 +82,9 @@ client.once('clientReady', async () => {
     logError('bot', 'Failed to initialize Google Sheets client — exiting', error);
     process.exit(1);
   }
+
+  // Started last, so the container only reports healthy once startup fully succeeded.
+  startHeartbeat(client);
 });
 
 client.on('messageCreate', async (message: Message) => {
@@ -84,21 +106,13 @@ client.on('messageCreate', async (message: Message) => {
   const email = validateEmail(message.content);
   if (!email) {
     log('message', `Rejected (invalid email): ${message.author.tag}`);
-    try {
-      await message.delete();
-    } catch {
-      // Best-effort deletion
-    }
+    await deleteMessageBestEffort(message, `invalid-email message from ${message.author.tag}`);
     await sendFeedback(channel, messages.invalidEmail(member));
     return;
   }
 
   // 5. Delete user's email message (privacy first, before lookup)
-  try {
-    await message.delete();
-  } catch {
-    // Best-effort deletion
-  }
+  await deleteMessageBestEffort(message, `email message from ${message.author.tag}`);
 
   // 6. Spreadsheet lookup
   let roleNames: string[] | null;
@@ -141,5 +155,20 @@ client.on('messageCreate', async (message: Message) => {
 process.on('unhandledRejection', (error) => {
   logError('bot', 'Unhandled promise rejection', error);
 });
+
+// Graceful shutdown. dumb-init forwards SIGTERM from `docker stop`, and Node's default
+// action would already terminate; handling it ourselves closes the gateway connection
+// cleanly, removes the heartbeat file, and exits 0 instead of 143.
+//
+// `client.destroy()` returns a Promise in discord.js v14, so the exit must be chained.
+// Pending scheduleFeedbackDelete timers are dropped either way — waiting for them would
+// mean blocking for up to FEEDBACK_DELETE_SECONDS.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    log('bot', `Received ${signal} — shutting down`);
+    stopHeartbeat();
+    void client.destroy().finally(() => process.exit(0));
+  });
+}
 
 client.login(config.discordToken);

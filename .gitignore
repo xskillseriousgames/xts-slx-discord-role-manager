@@ -1,5 +1,14 @@
 node_modules/
 dist/
-.env
-credentials.json
 *.js.map
+
+# Secrets. Both patterns are deliberately broad so a future .env.production or a
+# docker.env is ignored without anyone remembering to add it; the negations below are the
+# only exceptions, and both are placeholder templates.
+#   .env*  catches .env, .env.docker, .env.local
+#   *.env  catches docker.env, prod.env
+.env*
+*.env
+!.env.example
+!.env.docker.example
+credentials.json
